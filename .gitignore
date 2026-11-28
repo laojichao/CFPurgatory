@@ -9,12 +9,23 @@ build/
 .idea/jarRepositories.xml
 .idea/compiler.xml
 .idea/libraries/
+.idea/artifacts/
+.idea/codeStyles/
+.idea/inspectionProfiles/
+.idea/mavenExecutorSetting.xml
+.idea/uiDesigner.xml
 *.iws
 *.iml
 *.ipr
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
+
+### 构建产物泄漏(编译输出落到源码根目录) ###
+META-INF/
+bean/
+/META-INF/
+
 
 ### Eclipse ###
 .apt_generated

@@ -3,13 +3,12 @@ package ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.Button
-import androidx.compose.material.Card
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -30,65 +29,71 @@ import view.EditText
  *** name：ActiveCodeDialog
  *** date：2024/1/2  16:21
  *** filename：ActiveCodeDialog
- *** desc：激活码输入框
+ *** desc：激活码输入弹窗(深色主题)
  ***/
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ActiveCodeDialog(dialogState: MutableState<Boolean>, onClose: () -> Unit) {
     var activeCode by remember { mutableStateOf("") }
-    var title = "激活码"
+    val dialogTitle = "激活码"
     if (dialogState.value) {
         Dialog(
             onCloseRequest = {
                 dialogState.value = false
             },
             state = DialogState(
-                size = DpSize(200.dp, 150.dp)
+                size = DpSize(240.dp, 160.dp)
             ),
-
-            title = title,
+            title = dialogTitle,
         ) {
-            Card (modifier = Modifier.fillMaxSize().padding(5.dp).background(color = Color.Blue)) {
-                Column {
+            Column(
+                modifier = Modifier.fillMaxSize()
+                    .background(PurgatoryColors.Background)
+                    .padding(12.dp)
+            ) {
+                EditText(
+                    value = activeCode,
+                    modifier = Modifier.fillMaxWidth().height(32.dp),
+                    onValueChange = {
+                        activeCode = it
+                    },
+                    placeholder = {Text(text = "请输入激活码:", style = textStyle)},
+                    singleLine = true
+                )
 
-                    Column(modifier = Modifier.fillMaxWidth().padding(5.dp, 5.dp, 5.dp, 5.dp)) {
-                        EditText(
-                            value = activeCode,
-                            modifier = Modifier.fillMaxWidth().height(25.dp),
-                            onValueChange = {
-                                activeCode = it
-                            },
-                            placeholder = {Text(text = "请输入激活码:", style = textStyle)},
-                            singleLine = true
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(0.dp, 12.dp, 0.dp, 0.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = {
+                            dialogState.value = false
+                            onClose()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            backgroundColor = PurgatoryColors.Field,
+                            contentColor = PurgatoryColors.TextMuted
                         )
+                    ) {
+                        Text(text = "取消", style = textStyle)
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(0.dp, 5.dp, 0.dp, 0.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Button(
+                        onClick = {
+                            permanentActive(activeCode)
+                            dialogState.value = false
+                            onClose()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            backgroundColor = PurgatoryColors.Primary,
+                            contentColor = PurgatoryColors.TextPrimary
+                        )
                     ) {
-                        Button(
-                            onClick = {
-                                dialogState.value = false
-                                onClose()
-                            }
-                        ) {
-                            Text(text = "取消", style = textStyle)
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Button(
-                            onClick = {
-                                permanentActive(activeCode)
-                                dialogState.value = false
-                                onClose()
-                            }
-                        ) {
-                            Text(text = "激活", style = textStyle)
-                        }
+                        Text(text = "激活", style = textStyle)
                     }
                 }
             }

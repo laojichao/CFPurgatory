@@ -3,28 +3,21 @@ package ui
 import Macro
 import androidx.compose.desktop.ui.tooling.preview.Preview
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
-import androidx.compose.ui.layout.Placeable
-import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
@@ -34,8 +27,6 @@ import bean.RxCode
 import bean.SysTime
 import com.github.kwhat.jnativehook.GlobalScreen
 import com.github.kwhat.jnativehook.dispatcher.SwingDispatchService
-import com.sun.jna.platform.win32.Advapi32Util
-import com.sun.jna.platform.win32.WinReg
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.core.ObservableOnSubscribe
 import io.reactivex.rxjava3.core.Observer
@@ -49,13 +40,9 @@ import retrofit2.Callback
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-import utils.Base64Utils
-import utils.MachineCodeUtil
-import utils.RSAUtils
 import utils.TextUtils
 import view.EditText
 import java.awt.Desktop
-import java.io.File
 import java.io.IOException
 import java.net.URI
 import java.text.SimpleDateFormat
@@ -88,27 +75,23 @@ val logger = LogManager.getLogger("ui/Main.kt.kt")
 /**
  * 主界面：授权状态显示、版本/侧键模式选择、延迟参数编辑。
  * 编辑框仅在永久授权(editEnable)后开放。
+ * 视觉采用 PurgatoryTheme 深色电竞主题，所有颜色取自 PurgatoryColors 令牌。
  */
 fun App() {
     //剪切板管理器
     val clipboard : ClipboardManager = LocalClipboardManager.current
-    var status by remember { mutableStateOf("开关已经关闭") }
     var time by remember { mutableStateOf("过期时间：2023-12-31 23:59:59") }
     var editEnable by remember { mutableStateOf(false) }
+    var macroEnabled by remember { mutableStateOf(false) }
     val sdf = SimpleDateFormat("yyyy-MM-dd hh:mm:ss", Locale.getDefault())
 
     //全局对话框
     globalDialog(clipboard)
-    val listener = object : MouseListener {
+    macro!!.listener = object : MouseListener {
         override fun mouseEnable(enabled: Boolean) {
-            if (enabled) {
-                status = "开关已经打开"
-            } else {
-                status = "开关已经关闭"
-            }
+            macroEnabled = enabled
         }
     }
-    macro!!.listener = listener
     //创建观察者
     observer = object : Observer<Int> {
         override fun onSubscribe(d: Disposable) {
@@ -158,265 +141,171 @@ fun App() {
     }
     readActiveCode()
     //主页面
-    MaterialTheme {
-        //主面板 //全局纵向布局
-        ResizeWidthColumn(Modifier.fillMaxSize().background(
-            brush = Brush.linearGradient(colors = listOf(
-                Color(0x551abc9c),
-                Color(0x553498db),
-                Color(0x559b59b6),
-                Color(0x558e44ad),
-                Color(0x5527ae60),
-                Color(0x552980b9),
-
-                ))),
-            true) {
+    PurgatoryTheme {
+        ResizeWidthColumn(
+            Modifier.fillMaxSize()
+                .background(PurgatoryColors.Background)
+                .padding(10.dp),
+            true
+        ) {
 
             //状态显示区
-            Row(
-                modifier = Modifier.fillMaxSize().padding(10.dp, 5.dp, 10.dp, 5.dp).
-                background(brush = Brush.verticalGradient(colors = listOf(
-                    Color(0x551abc9c),
-                    Color(0x553498db),
-                    Color(0x5527ae60),
-                    Color(0x552980b9),
-                    Color(0x559b59b6),
-                    Color(0x558e44ad),
-                )),
-                    shape = RoundedCornerShape(10.dp)),
-
-                ) {
-                Column(
-                    modifier = Modifier.fillMaxSize().padding(10.dp),
-//                horizontalArrangement = Arrangement.Center,
-//                verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text, style = textStyle)
-                    Text(tips, style = textStyle)
-                    Text(status, style = textStyle, color = Color.Red)
-                    Text(time, style = textStyle)
-                    Text(warming, style = textStyle)
-                }
-
+            PanelCard {
+                Text(text, style = textStyle, color = PurgatoryColors.TextPrimary)
+                Text(tips, style = textStyle, color = PurgatoryColors.TextMuted)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    if (macroEnabled) "宏已开启" else "宏已关闭",
+                    style = textStyle,
+                    color = if (macroEnabled) PurgatoryColors.Success else PurgatoryColors.Danger
+                )
+                Text(time, style = textStyle, color = PurgatoryColors.PrimarySoft)
+                Text(warming, style = textStyle, color = PurgatoryColors.Warning)
             }
+
+            Spacer(Modifier.height(8.dp))
+
             //功能选择区
-            Column(
-                modifier = Modifier.fillMaxSize().padding(10.dp, 5.dp, 10.dp, 5.dp).
-                background(brush = Brush.linearGradient(colors = listOf(
-                    Color(0x55fc5c65),
-                    Color(0x55fd9644),
-                    Color(0x5545aaf2),
-                    Color(0x553867d6),
-                    Color(0x55778ca3),
-                    Color(0x550fb9b1),
-                )),
-                    shape = RoundedCornerShape(10.dp))
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(10.dp, 5.dp, 10.dp, 5.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text = "版本选择：", style = textStyle)
-                    val items = listOf(
-                        "侧键炼狱(侧键前进键) ",
-                        "左键炼狱改攻击键为K ",
-                    )
-dropDownMenu(initialIndex = config!!.version, items = items, onSelected = {
-                        config!!.version = it
-                        macro!!.version = it
-                        TextUtils.writeConfig(fileName, config!!)
-                    })
+            PanelCard {
+                SettingRow("版本模式") {
+                    dropDownMenu(
+                        initialIndex = config!!.version,
+                        items = listOf(
+                            "侧键炼狱(侧键前进键)",
+                            "左键炼狱改攻击键为K",
+                        ),
+                        onSelected = {
+                            config!!.version = it
+                            macro!!.version = it
+                            TextUtils.writeConfig(fileName, config!!)
+                        })
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(10.dp, 5.dp, 10.dp, 5.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(text ="侧键功能：", style = textStyle)
-                    val items = listOf(
-                        "USP速点(侧键后退键) ",
-                        "炼狱快刀(侧键后退键) ",
-                    )
-                    dropDownMenu(items = items, onSelected = {
-                        logger.info(it)
-                        config!!.xbutton = it
-                        macro!!.select = it
-                        TextUtils.writeConfig(fileName, config!!)
-                    })
+                Spacer(Modifier.height(4.dp))
+                SettingRow("侧键功能") {
+                    dropDownMenu(
+                        items = listOf(
+                            "USP速点(侧键后退键)",
+                            "炼狱快刀(侧键后退键)",
+                        ),
+                        onSelected = {
+                            logger.info(it)
+                            config!!.xbutton = it
+                            macro!!.select = it
+                            TextUtils.writeConfig(fileName, config!!)
+                        })
                 }
-
             }
+
+            Spacer(Modifier.height(8.dp))
 
             //自定义输入区
-            Column(
-                modifier = Modifier.fillMaxSize().padding(10.dp, 5.dp, 10.dp, 0.dp).
-                background(brush = Brush.horizontalGradient(colors = listOf(
-                    Color(0x5500b894),
-                    Color(0x5581ecec),
-                    Color(0x5574b9ff),
-                    Color(0x556c5ce7),
-                    Color(0x55fab1a0),
-                    Color(0x55ff7675),
-                )),
-                    shape = RoundedCornerShape(10.dp))
-            ) {
+            PanelCard {
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    var start by remember { mutableStateOf(config!!.pStart.toString()) }
-                    var stop by remember { mutableStateOf(config!!.pStop.toString()) }
-                    var begin by remember { mutableStateOf(config!!.pBegin.toString()) }
-                    var end by remember { mutableStateOf(config!!.pEnd.toString()) }
-                    Text(text = "炼狱延迟：", style = textStyle)
-                    EditText(
-                        value = start,
-//                        textStyle = TextStyle(color = Color.Red, fontSize = 14.sp),
-                        onValueChange = {value ->
-                            start = value.filter { it.isDigit() }
-                            if (start.length in 2..4) {
-                                logger.info(start)
-                                config!!.pStart = start.toInt()
-                                macro!!.pDelay.start = start.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-                    Text(text =" ~ ", style = textStyle)
-                    EditText(
-                        value = stop,
-                        onValueChange = { value ->
-                            stop = value.filter { it.isDigit() }
-                            if (stop.length in 2..4) {
-                                config!!.pStop = stop.toInt()
-                                macro!!.pDelay.stop = stop.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-
-                    Spacer(Modifier.width(10.dp).height(10.dp).size(10.dp))
-
-                    EditText(
-                        value = begin,
-                        onValueChange = { value ->
-                            begin = value.filter { it.isDigit() }
-                            if (begin.length in 2..4) {
-                                config!!.pBegin = begin.toInt()
-                                macro!!.pDelay.begin = begin.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-                    Text(text = " ~ ", style = textStyle)
-                    EditText(
-                        value = end,
-                        onValueChange = { value ->
-                            end = value.filter { it.isDigit() }
-                            if (end.length in 2..4) {
-                                config!!.pEnd = end.toInt()
-                                macro!!.pDelay.end = end.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
+                    Text(text = "炼狱延迟：", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.pStart, editEnable) {
+                        config!!.pStart = it
+                        macro!!.pDelay.start = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Text(text = " ~ ", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.pStop, editEnable) {
+                        config!!.pStop = it
+                        macro!!.pDelay.stop = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    DelayField(config!!.pBegin, editEnable) {
+                        config!!.pBegin = it
+                        macro!!.pDelay.begin = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Text(text = " ~ ", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.pEnd, editEnable) {
+                        config!!.pEnd = it
+                        macro!!.pDelay.end = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(10.dp, 0.dp, 10.dp, 5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(text = "USP延迟：", style = textStyle)
-                    var start by remember { mutableStateOf(config!!.uStart.toString()) }
-                    var stop by remember { mutableStateOf(config!!.uStop.toString()) }
-                    var begin by remember { mutableStateOf(config!!.uBegin.toString()) }
-                    var end by remember { mutableStateOf(config!!.uEnd.toString()) }
-                    EditText(
-                        value = start,
-                        onValueChange = { value ->
-                            start = value.filter { it.isDigit() }
-                            if (start.length in 2..4) {
-                                config!!.uStart = start.toInt()
-                                macro!!.uDelay.start = start.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-                    Text(text = " ~ ", style = textStyle)
-                    EditText(
-                        value = stop,
-                        onValueChange = { value ->
-                            stop = value.filter { it.isDigit() }
-                            if (stop.length in 2..4) {
-                                config!!.uStop = stop.toInt()
-                                macro!!.uDelay.stop = stop.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-
-                    Spacer(Modifier.width(10.dp).height(10.dp).size(10.dp))
-
-                    EditText(
-                        value = begin,
-                        onValueChange = { value ->
-                            begin = value.filter { it.isDigit() }
-                            if (begin.length in 2..4) {
-                                config!!.uBegin = begin.toInt()
-                                macro!!.uDelay.begin = begin.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
-                    Text(text = " ~ ", style = textStyle)
-                    EditText(
-                        value = end,
-                        onValueChange = { value ->
-                            end = value.filter { it.isDigit() }
-                            if (end.length in 2..4) {
-                                config!!.uEnd = end.toInt()
-                                macro!!.uDelay.end = end.toInt()
-                                TextUtils.writeConfig(fileName, config!!)
-
-                            }
-                        },
-                        singleLine = true,
-                        modifier = Modifier.width(40.dp).height(30.dp),
-                        enabled = editEnable
-                    )
+                    Text(text = "USP延迟：", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.uStart, editEnable) {
+                        config!!.uStart = it
+                        macro!!.uDelay.start = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Text(text = " ~ ", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.uStop, editEnable) {
+                        config!!.uStop = it
+                        macro!!.uDelay.stop = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    DelayField(config!!.uBegin, editEnable) {
+                        config!!.uBegin = it
+                        macro!!.uDelay.begin = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
+                    Text(text = " ~ ", style = textStyle, color = PurgatoryColors.TextMuted)
+                    DelayField(config!!.uEnd, editEnable) {
+                        config!!.uEnd = it
+                        macro!!.uDelay.end = it
+                        TextUtils.writeConfig(fileName, config!!)
+                    }
                 }
             }
-
-
-
         }
-
     }
+}
+
+/** 深色面板卡片：统一底色、圆角与描边 */
+@Composable
+fun PanelCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .background(PurgatoryColors.Card, RoundedCornerShape(10.dp))
+            .border(1.dp, PurgatoryColors.CardBorder, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        content = content
+    )
+}
+
+/** 设置行：左侧标签 + 右侧控件 */
+@Composable
+fun SettingRow(label: String, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = label, style = textStyle, color = PurgatoryColors.TextMuted)
+        Spacer(Modifier.width(8.dp))
+        content()
+    }
+}
+
+/** 延迟数字输入框：仅2~4位数字时提交回调(持久化配置+同步宏引擎) */
+@Composable
+fun DelayField(value: Int, enabled: Boolean, onCommit: (Int) -> Unit) {
+    var text by remember(value) { mutableStateOf(value.toString()) }
+    EditText(
+        value = text,
+        onValueChange = { v ->
+            text = v.filter { it.isDigit() }
+            if (text.length in 2..4) onCommit(text.toInt())
+        },
+        singleLine = true,
+        modifier = Modifier.width(40.dp).height(30.dp),
+        enabled = enabled
+    )
 }
 
 
@@ -712,16 +601,11 @@ fun getSysTime() {
         sysTimeCall!!.enqueue(object : Callback<SysTime?> {
             override fun onResponse(call: Call<SysTime?>, response: Response<SysTime?>) {
                 sysTime[0] = response.body()
-                //                        long active = System.currentTimeMillis() + (long)1000 * 60 * 60 * 24 *30;
-//                        System.out.logger.info("激活" + active);
                 val currentTime = sysTime[0]?.getData()?.getT()?.toLong() ?: 0L
-                //                        System.out.logger.info(currentTime);
-//                        activeDate = 1699952394471L;
                 if (currentTime > activeDate) {
                     it.onNext(RxCode.LICENSE_INVALID);
                 } else {
                     logger.info("没过期一切正常使用")
-//                    it.onNext(RxCode.TEMPORARY_USE);
                 }
                 it.onComplete()
 
@@ -736,34 +620,3 @@ fun getSysTime() {
     observer?.let { observable.subscribe(it) }
 
 }
-
-
-/**
- * 虚线边框
- * @param width 虚线宽度
- * @param radius 边框角度
- * @param color 边框颜色
- * 虚实间隔也是写死的10f
- **/
-internal fun Modifier.dashedBorder(width: Dp, radius: Dp, color: Color) =
-    drawBehind {
-        drawIntoCanvas {
-            val paint = Paint()
-                .apply {
-                    strokeWidth = width.toPx()
-                    this.color = color
-                    style = PaintingStyle.Stroke
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                }
-            it.drawRoundRect(
-                width.toPx(),
-                width.toPx(),
-                size.width - width.toPx(),
-                size.height - width.toPx(),
-                radius.toPx(),
-                radius.toPx(),
-                paint
-            )
-        }
-    }
-
